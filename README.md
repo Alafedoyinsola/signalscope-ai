@@ -9,15 +9,16 @@ SignalScope AI is a production-grade cryptocurrency analytics platform combining
 ## Table of Contents
 
 1. [Overview & Philosophy](#overview--philosophy)
-2. [Architecture](#architecture)
-3. [Forensics & Investigation Engine](#forensics--investigation-engine)
-4. [Prerequisites & Requirements](#prerequisites--requirements)
-5. [Environment Configuration](#environment-configuration)
-6. [Security & Secrets Management](#security--secrets-management)
-7. [Development Workflow](#development-workflow)
-8. [Testing & Quality Assurance](#testing--quality-assurance)
-9. [Production Build & Single-Service Deployment](#production-build--single-service-deployment)
-10. [Single-Instance Architecture & Operational Limitations](#single-instance-architecture--operational-limitations)
+2. [Quick Start](#quick-start)
+3. [Architecture](#architecture)
+4. [Forensics & Investigation Engine](#forensics--investigation-engine)
+5. [Prerequisites & Requirements](#prerequisites--requirements)
+6. [Environment Configuration](#environment-configuration)
+7. [Security & Secrets Management](#security--secrets-management)
+8. [Development Workflow](#development-workflow)
+9. [Testing & Quality Assurance](#testing--quality-assurance)
+10. [Production Build & Single-Service Deployment](#production-build--single-service-deployment)
+11. [Single-Instance Architecture & Operational Limitations](#single-instance-architecture--operational-limitations)
 
 ---
 
@@ -30,6 +31,22 @@ SignalScope AI prioritizes **deterministic truth before narrative synthesis**:
 - **Budget & Rate-Limit Safeguards:** Outgoing upstream requests to CoinMarketCap (CMC) are governed by an in-flight request coalescing mutex, multi-tier in-memory TTL caching, a sliding-window rate limiter, and a persistent monthly budget counter to prevent credit overruns on Basic/Free tiers.
 - **Zero-Credit Mock Mode:** In the absence of an API key, the platform operates seamlessly using realistic mock fixtures tagged with `dataSource: "mock_fixture"`, ensuring safe offline development and automated testing without consuming external credits.
 - **Single-Service Architecture:** The Node.js Express server can serve both the JSON API and the pre-built React/TypeScript single-page application (SPA) from a single deployment process.
+
+---
+
+## Quick Start
+
+No API keys are needed: without them the app runs on built-in mock fixtures.
+
+```bash
+git clone https://github.com/Alafedoyinsola/signalscope-ai.git
+cd signalscope-ai
+npm install
+cp .env.example .env      # optional; add CMC_API_KEY / AI_API_KEY for live data and AI narratives
+
+npm run dev:server        # terminal 1: API on http://localhost:3001
+npm run dev:client        # terminal 2: UI on http://localhost:5173
+```
 
 ---
 
@@ -46,9 +63,11 @@ SignalScope AI prioritizes **deterministic truth before narrative synthesis**:
 |                                                             |
 |  +-----------------------+     +--------------------------+ |
 |  | /api/market/*         |     | /api/forensics/*         | |
-|  | - /global             |     | - /anomalies             | |
-|  | - /listings           |     | - /investigate/:symbol   | |
-|  | - /quotes             |     | - /explain/:symbol (AI)  | |
+|  | - /overview           |     | - /anomalies             | |
+|  | - /global             |     | - /investigate/:symbol   | |
+|  | - /listings           |     | - POST /explain/:symbol  | |
+|  | - /quote/:symbol      |     |   (AI, optional)         | |
+|  | - /snapshots/:symbol  |     |                          | |
 |  +-----------------------+     +--------------------------+ |
 |                                                             |
 |  +--------------------------------------------------------+ |
@@ -72,6 +91,20 @@ SignalScope AI prioritizes **deterministic truth before narrative synthesis**:
        v (When CMC_API_KEY set)               v (When AI_API_KEY set)
 [ CoinMarketCap API ]                   [ OpenAI / LLM Provider ]
 ```
+
+### API Reference
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/health` | Service status, data source, rate-limit and budget counters |
+| `GET` | `/api/market/overview` | Global metrics, top movers and budget stats (`?limit=`, default 20) |
+| `GET` | `/api/market/global` | Global market metrics |
+| `GET` | `/api/market/listings` | Top assets by market cap |
+| `GET` | `/api/market/quote/:symbol` | Latest quote for one asset |
+| `GET` | `/api/market/snapshots/:symbol` | Locally buffered intraday observations for one asset |
+| `GET` | `/api/forensics/anomalies` | Assets currently flagged by the deterministic indicators |
+| `GET` | `/api/forensics/investigate/:symbol` | Full deterministic investigation, confidence rating and counterargument |
+| `POST` | `/api/forensics/explain/:symbol` | Grounded AI narrative for an investigation (requires `AI_API_KEY`) |
 
 ---
 
@@ -172,7 +205,7 @@ Runs Vite on `http://localhost:5173` with Hot Module Replacement (HMR). Any call
 
 ## Testing & Quality Assurance
 
-SignalScope AI includes an automated test suite, strict TypeScript typing across client and server, and ESLint coverage:
+SignalScope AI includes an automated backend test suite (44 tests in `server/tests/backend.test.ts`), strict TypeScript typing across client and server, and ESLint coverage:
 
 ```bash
 # Run unit and integration tests (Node.js test runner via tsx)
